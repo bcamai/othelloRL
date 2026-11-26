@@ -30,8 +30,9 @@ def generate_weighted_board(size):
     return weights
 
 class RandomPlayer():
-    def __init__(self, color):
+    def __init__(self, color, board_size=8):
         self.color = color
+        self.board_size = board_size
         
     def get_move(self, valid_moves, env):
         return random.choice(valid_moves)
@@ -58,7 +59,7 @@ class Stochastic():
     def __init__(self, color, board_size = 8, randomness=0.2):
         self.color = color
         self.randomness = randomness
-        self.RandomPlayer = RandomPlayer(color)
+        self.RandomPlayer = RandomPlayer(color, board_size)
         self.HeurisiticPlayer = HeuristicPlayer(color, board_size)
 
     def get_move(self, valid_moves, env):
@@ -70,12 +71,13 @@ class Stochastic():
         return move
 
 class Greedy():
-    def __init__(self, color):
+    def __init__(self, color, board_size=8):
         self.color = color
+        self.board_size = board_size
 
     def get_move(self, valid_moves, env):
-        best_move = None
-        max_flips = 0
+        best_move = valid_moves[0]
+        max_flips = -1
 
         for move in valid_moves:
             sim_env = copy.deepcopy(env)
@@ -105,7 +107,7 @@ class AlphaBeta():
 
     def get_move(self, valid_moves, env):
         _, best_move = self.minimax(env, self.depth, float('-inf'), float('inf'), True, self.color)
-        return best_move
+        return best_move if best_move is not None else random.choice(valid_moves)
     
     def minimax(self, sim_env, depth, alpha, beta, max_player, current_turn_color):
         if depth == 0 or sim_env.finished:

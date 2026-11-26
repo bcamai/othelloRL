@@ -305,7 +305,7 @@ class PythonListEnvironment(ListBoard):
 
         return list_board_to_tensor(self.board, self.current_color, self.board_size), list_mask_to_tensor(valid_moves, self.board_size), valid_moves, self.current_color, winner, self.finished
 
-    def step_against(self, action_idx):
+    def step_against(self, action_idx, opponent=None):
         row = self.board_size - 1 - (action_idx // self.board_size)
         col = self.board_size - 1 - (action_idx % self.board_size)
         agent_move = (row, col)
@@ -319,7 +319,10 @@ class PythonListEnvironment(ListBoard):
         while not self.finished:
             bot_moves = self.find_valid_moves(bot_color)
             if len(bot_moves) > 0:
-                bot_move = random.choice(bot_moves)
+                if opponent is not None:
+                    bot_move = opponent.get_move(bot_moves, self)
+                else:
+                    bot_move = random.choice(bot_moves)
                 self.apply_move(bot_color, bot_move)
                 #self.play_turn(bot_color, bot_move)
             else:
