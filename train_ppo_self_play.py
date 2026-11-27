@@ -88,6 +88,7 @@ class PPOAgent:
         old_state_values = torch.stack(self.buffer.state_values, dim=0).detach()
 
         advantages = rewards.detach() - old_state_values.detach()
+        advantages = (advantages - advantages.mean()) / (advantages.std() + 1e-8)
 
         for _ in range(self.K_epochs):
             logits, state_values = self.policy(old_states)
@@ -107,6 +108,7 @@ class PPOAgent:
 
             self.optimizer.zero_grad()
             loss.mean().backward()
+            nn.utils.clip_grad_norm_(self.policy.parameters(), max_norm=0.5)
             self.optimizer.step()
 
         self.policy_old.load_state_dict(self.policy.state_dict())
@@ -132,7 +134,13 @@ if __name__ == "__main__":
     for episode in range(1, max_episodes + 1):
         state, mask, raw_mask, current_color = env.reset_env()
 
+        # TODO change later random opening to utilize environment
+        # state, mask, raw_mask, current_color = env.reset_env(random_opening=True)
+        # if env.finished:
+        #    continue
+
         num_random_moves = random.randint(1, 5)
+        done = False
         for _ in range(num_random_moves):
             valid_moves_indices = torch.where(mask == 1.0)[0].tolist()
             if not valid_moves_indices:
@@ -142,7 +150,9 @@ if __name__ == "__main__":
 
             if done:
                 break
-        
+        if done:
+            continue
+
         black_buffer = PPOBuffer()
         white_buffer = PPOBuffer()
         

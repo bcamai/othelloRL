@@ -346,6 +346,10 @@ PlayTurn(u64 BlackBoard, u64 WhiteBoard,
 			*NextTurnColor = CurrentColor;
 		}
 	}
+  else
+    {
+			*NextTurnColor = CurrentColor;
+    }
 }
 
 u64 

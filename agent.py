@@ -101,7 +101,7 @@ class DQN_GNN(nn.Module):
         # TODO test with and without concat
         x_combined = torch.cat([x1, x2, x3], dim=-1) # [batch, 65, 3 * hidden_dim]
 
-        board_features = x_combined[:, :64, :] # [batch, 64, 3 * hidden_dim]
+        board_features = x_combined[:, :self.num_nodes, :] # [batch, 64, 3 * hidden_dim]
 
         q_values = self.q_value_head(board_features) # [batch, 64, 1]
 

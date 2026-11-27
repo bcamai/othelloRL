@@ -99,7 +99,8 @@ class PPOAgent:
         old_state_values = torch.stack(self.buffer.state_values, dim=0).detach()
 
         advantages = rewards.detach() - old_state_values.detach()
-        #advantages = (advantages - advantages.mean()) / (advantages.std() + 1e-7)
+        # NOTE Test with and without this normalization
+        advantages = (advantages - advantages.mean()) / (advantages.std() + 1e-8)
 
         for _ in range(self.K_epochs):
             logits, state_values = self.policy(old_states)
@@ -119,6 +120,7 @@ class PPOAgent:
 
             self.optimizer.zero_grad()
             loss.mean().backward()
+            nn.utils.clip_grad_norm_(self.policy.parameters(), max_norm=0.5)
             self.optimizer.step()
 
         self.policy_old.load_state_dict(self.policy.state_dict())
