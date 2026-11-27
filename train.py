@@ -93,7 +93,10 @@ if __name__ == "__main__":
     win_history = deque(maxlen=100) 
     
     for episode in range(EPISODES):
-        state, mask_tensor, raw_mask, current_color = env.reset_env(random_opening=True)
+        # NOTE Random opening must be false, reset env doesnt ensure that next turn will be black, this loop does.
+        # Since this loop play vs random opponent, random opening is not needed
+        # TODO If deterministic opponent were to be introduced, change in random_oppening in env will be needed.
+        state, mask_tensor, raw_mask, current_color = env.reset_env(random_opening=False)
         episode_loss = []
         
         while True:

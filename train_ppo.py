@@ -144,7 +144,8 @@ if __name__ == "__main__":
 
     
     for episode in range(1, max_episodes + 1):
-        state, mask, raw_mask, current_color = env.reset_env(random_opening=True)
+        # NOTE Random opening must be false, reset env doesnt ensure that next turn will be black, this loop does.
+        state, mask, raw_mask, current_color = env.reset_env(random_opening=False)
 
         if env.finished:
             # In case random opening resulted in finished game
