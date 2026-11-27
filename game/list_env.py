@@ -24,6 +24,20 @@ class Board:
         self.board[self.board_size//2][self.board_size//2 - 1] = -1
         self.board[self.board_size//2][self.board_size//2] = 1
 
+    def clone(self):
+        new_board = Board.__new__(Board)
+        new_board.board_size = self.board_size
+        new_board.finished = self.finished
+        new_board.current_color = self.current_color
+        new_board.valid_moves = {
+            1: list(self.valid_moves[1]),
+            -1: list(self.valid_moves[-1]),
+        }
+        new_board.black_points = self.black_points
+        new_board.white_poits = self.white_poits
+        new_board.board = [row[:] for row in self.board]
+        return new_board
+
     def find_valid_moves(self, current_color):
         other_color = 1
         if current_color == 1:
@@ -90,7 +104,9 @@ class Board:
         return white, black, empty
 
     def game_ended(self):
-        if len(self.find_valid_moves(self.current_color)) == 0 and len(self.find_valid_moves(-self.current_color)) == 0:
+        my_moves = self.find_valid_moves(self.current_color)
+        opp_moves = self.find_valid_moves(-self.current_color)
+        if len(my_moves) == 0 and len(opp_moves) == 0:
             self.finished = True
             return True
         white, black, empty = self.get_score()

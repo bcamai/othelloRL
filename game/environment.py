@@ -283,18 +283,11 @@ class PythonListEnvironment(ListBoard):
 
         return list_board_to_tensor(self.board, self.current_color, self.board_size), list_mask_to_tensor(valid_moves, self.board_size), valid_moves, self.current_color
 
-    def step(self, action_idx, color):
-        # NOTE Changed because, list_to_board_tensor() was also changed
-        # It was changed so it matches output of boards_to_tensor
-        # Output of board list is flipped around anit-diagonal
-        row = self.board_size - 1 - (action_idx // self.board_size)
-        col = self.board_size - 1 - (action_idx % self.board_size)
-        move = (row, col)
-
+    def step_move(self, move, color):
         self.play_turn(color, move)
-        
+
         valid_moves = self.find_valid_moves(self.current_color)
-        
+
         winner = 0
         if self.finished:
             white_pts, black_pts, _ = self.get_score()
@@ -304,6 +297,15 @@ class PythonListEnvironment(ListBoard):
                 winner = 1
 
         return list_board_to_tensor(self.board, self.current_color, self.board_size), list_mask_to_tensor(valid_moves, self.board_size), valid_moves, self.current_color, winner, self.finished
+
+    def step(self, action_idx, color):
+        # NOTE Changed because, list_to_board_tensor() was also changed
+        # It was changed so it matches output of boards_to_tensor
+        # Output of board list is flipped around anit-diagonal
+        row = self.board_size - 1 - (action_idx // self.board_size)
+        col = self.board_size - 1 - (action_idx % self.board_size)
+        move = (row, col)
+        return self.step_move(move, color)
 
     def step_against(self, action_idx, opponent=None):
         row = self.board_size - 1 - (action_idx // self.board_size)
@@ -330,6 +332,7 @@ class PythonListEnvironment(ListBoard):
 
             agent_moves = self.find_valid_moves(self.agent_color)
             if len(agent_moves) > 0:
+                self.current_color = self.agent_color
                 break
             else:
                 self.current_color = bot_color
