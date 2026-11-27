@@ -3,7 +3,7 @@ import random
 import torch.nn.functional as F
 from agent import ActorCriticGNN
 from torch.distributions import Categorical
-from game.pyEnv import Board
+from game.list_env import Board
 from game.environment import PythonListEnvironment
 
 #device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -68,4 +68,5 @@ if __name__ == "__main__":
     games_per_size = 100
     
     for size in [8, 10, 12, 16, 24, 32]:
-        play_match(board_size=size, num_games=games_per_size, model_path="othello_self_play_ppo_gnn.pth")
+        #play_match(board_size=size, num_games=games_per_size, model_path="models/othello_selfplay_ppo_gnn.pth")
+        play_match(board_size=size, num_games=games_per_size, model_path="models/othello_ppo_gnn.pth")

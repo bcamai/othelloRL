@@ -6,7 +6,7 @@ import numpy as np
 from collections import deque
 import random
 
-from game.pythonEnvironment import Board, BLACK, WHITE
+from game.bitboard_env import Board, BLACK, WHITE
 from game.environment import PythonBitboardEnvironment
 from agent import ActorCriticGNN
 
