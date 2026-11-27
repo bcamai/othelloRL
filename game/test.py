@@ -1,6 +1,6 @@
 import ctypes
-from pythonEnvironment import Board, BLACK, WHITE
-from pyEnv import Board as ListBoard
+from bitboard_env import Board, BLACK, WHITE
+from list_env import Board as ListBoard
 import sys
 
 c_env = ctypes.CDLL('./othello.so') 

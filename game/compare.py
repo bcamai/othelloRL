@@ -1,6 +1,6 @@
 import ctypes
-import pyEnv as othello
-import pythonEnvironment as py_env
+import list_env as othello
+import bitboard_env as py_env
 import random
 import time
 
