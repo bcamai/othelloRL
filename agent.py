@@ -26,7 +26,7 @@ def build_adjency_matrix(size=8):
 
     for row in range(size):
         for col in range(size):
-            node_idx = row + size * col
+            node_idx = row * size + col
 
             adj[node_idx, node_idx] = 1.0 # NOTE self loop to wrap it all in one matmul
 
@@ -47,8 +47,8 @@ def build_adjency_matrix(size=8):
         adj[dummy_idx, i] = 1.0
 
     # NOTE Normalization so gradient doesn't explode, and nodes with more neighbors won't dominate
-    #row_sums = adj.sum(dim=1, keepdim=True)
-    #adj = adj / row_sums
+    row_sums = adj.sum(dim=1, keepdim=True)
+    adj = adj / row_sums
 
     return adj
 
