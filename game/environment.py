@@ -141,34 +141,6 @@ class C_Environment:
 
         return boards_to_tensor(self.black_board, self.white_board, next_color), mask_to_tensor(valid_moves), valid_moves, next_color, winner, self.finished
 
-    def step_against(self, action_idx):
-        """For playing against random bot. Agent plays as BLACK."""
-        move = 1 << action_idx
-        next_color_buf = ctypes.c_int(0)
-        finished_buf = ctypes.c_int(0)
-
-        c_env.PlayVsRandom(
-            self.black_board, self.white_board, BLACK, move,
-            ctypes.byref(self.black_board_buf), ctypes.byref(self.white_board_buf),
-            ctypes.byref(self.legal_moves_buf), ctypes.byref(next_color_buf), ctypes.byref(finished_buf)
-        )
-
-        self.black_board = self.black_board_buf.value
-        self.white_board = self.white_board_buf.value
-        valid_moves = self.legal_moves_buf.value
-        self.finished = (finished_buf.value == 1)
-
-        reward = 0.0
-        if self.finished:
-            winner = c_env.GetWinner(self.black_board, self.white_board)
-            if winner == -1:    
-                reward = 1.0  
-            elif winner == 1:   
-                reward = -1.0 
-            else:               
-                reward = 0.0  
-
-        return boards_to_tensor(self.black_board, self.white_board, BLACK), mask_to_tensor(valid_moves), valid_moves, reward, self.finished
 
 class PythonBitboardEnvironment(Board):
     def __init__(self):
@@ -213,58 +185,13 @@ class PythonBitboardEnvironment(Board):
 
         return boards_to_tensor(self.board[BLACK], self.board[WHITE], next_turn_color), mask_to_tensor(valid_moves), valid_moves, next_turn_color, winner, self.finished
 
-    def step_against(self, action_idx):
-        """For playing against random player
-           Agent play as a black"""
-        move = 1 << action_idx
-        self.board[BLACK], self.board[WHITE] = self.apply_move(self.board[BLACK], self.board[WHITE], BLACK, move)
-        
-        color = WHITE
-        valid_moves = self.find_valid_move(self.board[BLACK], self.board[WHITE], color)
-        
-        while True:
-            if valid_moves == 0:
-                color = BLACK
-                valid_moves = self.find_valid_move(self.board[BLACK], self.board[WHITE], color)
-                if valid_moves == 0:
-                    self.finished = True
-                    break
-                else:
-                    break
-            else:
-                num_moves = self.get_score(valid_moves)
-                bot_move = self.get_random_move(valid_moves, num_moves)
-                self.board[BLACK], self.board[WHITE] = self.apply_move(self.board[BLACK], self.board[WHITE], WHITE, bot_move)
-                
-                color = BLACK
-                valid_moves = self.find_valid_move(self.board[BLACK], self.board[WHITE], color)
-                if valid_moves != 0:
-                    break
-                
-                color = WHITE
-                valid_moves = self.find_valid_move(self.board[BLACK], self.board[WHITE], color)
-                if valid_moves == 0:
-                    self.finished = True
-                    break
-
-        reward = 0.0
-        if self.finished:
-            winner = self.get_winner(self.board[BLACK], self.board[WHITE])
-            if winner == -1:    reward = 1.0  
-            elif winner == 1:   reward = -1.0 
-            else:               reward = 0.0  
-
-        return boards_to_tensor(self.board[BLACK], self.board[WHITE], BLACK), mask_to_tensor(valid_moves), valid_moves, reward, self.finished
 
 class PythonListEnvironment(ListBoard):
     def __init__(self, size=8):
         super(PythonListEnvironment, self).__init__(board_size=size)
-        # NOTE For now agent plays only as black
-        self.agent_color = -1
 
     def reset_env(self, random_opening=False):
         self.reset_board()
-        self.current_color = self.agent_color
 
         valid_moves = self.find_valid_moves(self.current_color)
 
@@ -307,49 +234,3 @@ class PythonListEnvironment(ListBoard):
         move = (row, col)
         return self.step_move(move, color)
 
-    def step_against(self, action_idx, opponent=None):
-        row = self.board_size - 1 - (action_idx // self.board_size)
-        col = self.board_size - 1 - (action_idx % self.board_size)
-        agent_move = (row, col)
-
-        self.apply_move(self.agent_color, agent_move)
-        self.current_color *= -1
-        #self.play_turn(self.agent_color, agent_move)
-        
-        bot_color = self.agent_color * -1
-        
-        while not self.finished:
-            bot_moves = self.find_valid_moves(bot_color)
-            if len(bot_moves) > 0:
-                if opponent is not None:
-                    bot_move = opponent.get_move(bot_moves, self)
-                else:
-                    bot_move = random.choice(bot_moves)
-                self.apply_move(bot_color, bot_move)
-                #self.play_turn(bot_color, bot_move)
-            else:
-                self.current_color = self.agent_color
-
-            agent_moves = self.find_valid_moves(self.agent_color)
-            if len(agent_moves) > 0:
-                self.current_color = self.agent_color
-                break
-            else:
-                self.current_color = bot_color
-                if len(self.find_valid_moves(bot_color)) == 0:
-                    self.finished = True
-                    break
-
-        valid_moves = self.find_valid_moves(self.agent_color)
-        
-        reward = 0.0
-        if self.finished:
-            white_pts, black_pts, _ = self.get_score()
-            if black_pts > white_pts:
-                reward = 1.0  
-            elif white_pts > black_pts:
-                reward = -1.0  
-            else:
-                reward = 0.0   
-
-        return list_board_to_tensor(self.board, self.agent_color, self.board_size), list_mask_to_tensor(valid_moves, self.board_size), valid_moves, reward, self.finished
