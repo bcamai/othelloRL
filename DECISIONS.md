@@ -91,3 +91,16 @@ Każdy wpis ma unikalne ID (`DEC-NNN`), datę (`YYYY-MM-DD`), kontekst, uzasadni
   3. Uogólnienie `PPOAgent` (rozdzielenie `lr_critic` od `lr_actor` przez sprawdzenie `critic_head`, bez sztywnych nazw warstw `gcn1..gcn3`) i jawne przekazywanie `device` oraz `model_cls`.
 * **Dlaczego:** Eliminuje duplikację `PPOBuffer`/`PPOAgent` między `train_ppo.py` a `train_ppo_self_play.py`, porządkuje `DQN` w jedną klasę oraz przygotowuje czysty grunt pod podpinanie kolejnych architektur (np. `ActorCriticCNN`) i `AlphaZero` bez kopiowania kodu.
 
+---
+
+## DEC-008 — Centralne logowanie treningów i ewaluacji w JSON (`logs/train/`, `logs/eval/`)
+* **Data:** 2026-11-29
+* **Branch:** `experimental`
+* **Pliki:** `logger.py`, `train_ppo.py`, `train_ppo_self_play.py`, `train.py`, `test_small_big.py`, `.gitignore`, `tests/test_logger.py`
+* **Decyzja:**
+  1. Utworzenie wspólnego modułu `logger.py` (`RunLogger`) zapisującego strukturalne logi JSON do `logs/train/<typ>_<etykieta>_<timestamp>.json` oraz `logs/eval/<typ>_<model>_<timestamp>.json` (z metadanymi `git_branch`, `git_commit`, `git_dirty`, `config`, `duration_sec`, `status`).
+  2. Dodanie `logs/` do `.gitignore`, zapisywanie postępu przy checkpointach i w bloku `try...except KeyboardInterrupt...finally` oraz wyświetlanie aktualnej fazy curriculum (`Phase 1/3..3/3`) w konsoli.
+  3. Pozostawienie szybkich unit testów (`tests/`) bez logowania do `logs/` (powtarzalne w ~1s; do pilnowania lepiej używać `pre-commit` lub CI).
+* **Dlaczego:** Umożliwia porównywanie kolejnych runów, rysowanie wykresów z plików JSON i natychmiastową identyfikację wersji kodu/konfiguracji, z której pochodzi dany wynik — bez mieszania wygenerowanych logów z kodem źródłowym w `tests/` ani psucia importów przez przenoszenie skryptów `train*.py`.
+
+

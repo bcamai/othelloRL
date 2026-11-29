@@ -4,6 +4,7 @@ import torch
 from networks import ActorCriticGNN
 from game.environment import PythonListEnvironment
 from opponents import create_opponent
+from logger import RunLogger
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -127,26 +128,52 @@ if __name__ == "__main__":
     else:
         opponents = [args.opponent]
 
-    results = []
-    for opp in opponents:
-        print(f"=== Evaluating vs {opp.upper()} ===")
-        for size in args.sizes:
-            res = play_match(
-                board_size=size,
-                num_games=args.games,
-                opponent_name=opp,
-                model_path=args.model,
-                depth=args.depth,
-                random_opening=args.random_opening,
-            )
-            results.append(res)
+    model_stem = os.path.splitext(os.path.basename(args.model))[0]
+    eval_logger = RunLogger(
+        category="eval",
+        run_type="small_big",
+        label=model_stem,
+        config={
+            "model_path": args.model,
+            "opponents": opponents,
+            "sizes": args.sizes,
+            "games_per_size": args.games,
+            "depth": args.depth,
+            "random_opening": args.random_opening,
+            "device": str(device),
+        },
+    )
 
-    if len(results) > 1:
-        print("=== SUMMARY ===")
-        print(f"{'Opponent':<12} {'Board':<8} {'WinRate':>8} {'Black':>8} {'White':>8} {'W/D/L':>14}")
-        print("-" * 62)
-        for r in results:
-            board_str = f"{r['board_size']}x{r['board_size']}"
-            wdl = f"{r['wins']}/{r['draws']}/{r['losses']}"
-            print(f"{r['opponent']:<12} {board_str:<8} {r['winrate']:>7.1f}% {r['black_wr']:>7.1f}% {r['white_wr']:>7.1f}% {wdl:>14}")
+    results = []
+    run_status = "completed"
+    try:
+        for opp in opponents:
+            print(f"=== Evaluating vs {opp.upper()} ===")
+            for size in args.sizes:
+                res = play_match(
+                    board_size=size,
+                    num_games=args.games,
+                    opponent_name=opp,
+                    model_path=args.model,
+                    depth=args.depth,
+                    random_opening=args.random_opening,
+                )
+                results.append(res)
+                eval_logger.add_result(res)
+                eval_logger.save(status="in_progress")
+    except KeyboardInterrupt:
+        run_status = "interrupted"
+        print("\nEvaluation interrupted by user. Saving partial results...")
+    finally:
+        if len(results) > 1:
+            print("=== SUMMARY ===")
+            print(f"{'Opponent':<12} {'Board':<8} {'WinRate':>8} {'Black':>8} {'White':>8} {'W/D/L':>14}")
+            print("-" * 62)
+            for r in results:
+                board_str = f"{r['board_size']}x{r['board_size']}"
+                wdl = f"{r['wins']}/{r['draws']}/{r['losses']}"
+                print(f"{r['opponent']:<12} {board_str:<8} {r['winrate']:>7.1f}% {r['black_wr']:>7.1f}% {r['white_wr']:>7.1f}% {wdl:>14}")
+
+        log_path = eval_logger.save(status=run_status)
+        print(f"Saved eval log to '{log_path}'.")
 
