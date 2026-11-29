@@ -73,7 +73,8 @@ class TestTrainingLoops(unittest.TestCase):
         """Ensure all project Python scripts compile cleanly without syntax errors."""
         repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         files = [
-            "agent.py",
+            "networks.py",
+            "agents.py",
             "opponents.py",
             "train.py",
             "train_ppo.py",
@@ -86,6 +87,33 @@ class TestTrainingLoops(unittest.TestCase):
         for rel_path in files:
             full_path = os.path.join(repo_root, rel_path)
             py_compile.compile(full_path, doraise=True)
+
+    def test_no_stale_agent_module_imports(self):
+        """After splitting agent.py into networks.py and agents.py, no script should import 'agent'."""
+        import ast
+
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        self.assertFalse(os.path.exists(os.path.join(repo_root, "agent.py")), "Old agent.py should be removed")
+
+        for rel_path in [
+            "networks.py",
+            "agents.py",
+            "opponents.py",
+            "train.py",
+            "train_ppo.py",
+            "train_ppo_self_play.py",
+            "test_small_big.py",
+        ]:
+            full_path = os.path.join(repo_root, rel_path)
+            with open(full_path, "r", encoding="utf-8") as f:
+                tree = ast.parse(f.read(), filename=rel_path)
+
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        self.assertNotEqual(alias.name, "agent", f"Stale 'import agent' in {rel_path}")
+                elif isinstance(node, ast.ImportFrom):
+                    self.assertNotEqual(node.module, "agent", f"Stale 'from agent import ...' in {rel_path}")
 
 
 if __name__ == "__main__":

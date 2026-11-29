@@ -3,136 +3,12 @@ import argparse
 import random
 from collections import deque
 import torch
-import torch.nn as nn
-import torch.optim as optim
-from torch.distributions import Categorical
 from game.environment import PythonListEnvironment
-from agent import ActorCriticGNN
+from agents import PPOBuffer, PPOAgent
 from opponents import create_opponent, sample_opponent
 
 #device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 device = torch.device("cpu")
-
-
-class PPOBuffer:
-    def __init__(self):
-        self.states = []
-        self.actions = []
-        self.logprobs = []
-        self.rewards = []
-        self.state_values = []
-        self.is_terminals = []
-        self.masks = []
-
-    def clear(self):
-        self.states.clear()
-        self.actions.clear()
-        self.logprobs.clear()
-        self.rewards.clear()
-        self.state_values.clear()
-        self.is_terminals.clear()
-        self.masks.clear()
-
-    def extend(self, other):
-        self.states.extend(other.states)
-        self.actions.extend(other.actions)
-        self.logprobs.extend(other.logprobs)
-        self.rewards.extend(other.rewards)
-        self.state_values.extend(other.state_values)
-        self.is_terminals.extend(other.is_terminals)
-        self.masks.extend(other.masks)
-
-
-class PPOAgent:
-    def __init__(self, lr_actor, lr_critic, gamma, K_epochs, eps_clip, board_size=8):
-        self.gamma = gamma
-        self.eps_clip = eps_clip
-        self.K_epochs = K_epochs
-
-        self.buffer = PPOBuffer()
-
-        self.policy = ActorCriticGNN(board_size=board_size).to(device)
-        self.optimizer = optim.Adam([
-            {'params': self.policy.gcn1.parameters(), 'lr': lr_actor},
-            {'params': self.policy.gcn2.parameters(), 'lr': lr_actor},
-            {'params': self.policy.gcn3.parameters(), 'lr': lr_actor},
-            {'params': self.policy.input_proj.parameters(), 'lr': lr_actor},
-            {'params': self.policy.dummy_node_init, 'lr': lr_actor},
-            {'params': self.policy.actor_head.parameters(), 'lr': lr_actor},
-            {'params': self.policy.critic_head.parameters(), 'lr': lr_critic}
-        ])
-
-        self.policy_old = ActorCriticGNN(board_size=board_size).to(device)
-        self.policy_old.load_state_dict(self.policy.state_dict())
-
-        self.MseLoss = nn.MSELoss()
-
-    def select_action(self, state, mask):
-        state = state.to(device)
-        mask = mask.to(device)
-        with torch.no_grad():
-            action_logits, state_value = self.policy_old(state.unsqueeze(0))
-            action_logits = action_logits.squeeze(0)
-            
-            masked_logits = action_logits + (1.0 - mask) * -1e9
-            
-            dist = Categorical(logits=masked_logits)
-            
-            action = dist.sample()
-            action_logprob = dist.log_prob(action)
-
-        return action, action_logprob, state_value.squeeze()
-
-    def update(self):
-        if len(self.buffer.rewards) == 0:
-            return
-
-        rewards = []
-        discounted_reward = 0
-        for reward, is_terminal in zip(reversed(self.buffer.rewards), reversed(self.buffer.is_terminals)):
-            if is_terminal:
-                discounted_reward = 0
-            discounted_reward = reward + (self.gamma * discounted_reward)
-            rewards.insert(0, discounted_reward)
-            
-        rewards = torch.tensor(rewards, dtype=torch.float32).to(device)
-        # NOTE Do not normalize reward since critic output is (-1, 1)
-        # rewards = (rewards - rewards.mean()) / (rewards.std() + 1e-7)
-
-        old_states = torch.stack(self.buffer.states, dim=0).to(device).detach()
-        old_masks = torch.stack(self.buffer.masks, dim=0).to(device).detach()
-        old_actions = torch.stack(self.buffer.actions, dim=0).to(device).detach()
-        old_logprobs = torch.stack(self.buffer.logprobs, dim=0).to(device).detach()
-        old_state_values = torch.stack(self.buffer.state_values, dim=0).to(device).detach()
-
-        advantages = rewards.detach() - old_state_values.detach()
-        # NOTE Test with and without this normalization
-        if advantages.numel() > 1:
-            advantages = (advantages - advantages.mean()) / (advantages.std() + 1e-8)
-
-        for _ in range(self.K_epochs):
-            logits, state_values = self.policy(old_states)
-            
-            masked_logits = logits + (1.0 - old_masks) * -1e9
-            dist = Categorical(logits=masked_logits)
-            
-            logprobs = dist.log_prob(old_actions)
-            dist_entropy = dist.entropy()
-            state_values = state_values.squeeze(-1)
-            ratios = torch.exp(logprobs - old_logprobs)
-
-            surr1 = ratios * advantages
-            surr2 = torch.clamp(ratios, 1 - self.eps_clip, 1 + self.eps_clip) * advantages
-
-            loss = -torch.min(surr1, surr2) + 0.5 * self.MseLoss(state_values, rewards) - 0.01 * dist_entropy
-
-            self.optimizer.zero_grad()
-            loss.mean().backward()
-            nn.utils.clip_grad_norm_(self.policy.parameters(), max_norm=0.5)
-            self.optimizer.step()
-
-        self.policy_old.load_state_dict(self.policy.state_dict())
-        self.buffer.clear()
 
 
 def evaluate_policy(policy, board_size, opponent_name, num_games=20, depth=2):
@@ -190,7 +66,7 @@ if __name__ == "__main__":
     os.makedirs(os.path.dirname(args.save_path) or ".", exist_ok=True)
 
     env = PythonListEnvironment(size=args.board_size)
-    ppo_agent = PPOAgent(lr_actor, lr_critic, gamma, K_epochs, eps_clip, board_size=args.board_size)
+    ppo_agent = PPOAgent(lr_actor, lr_critic, gamma, K_epochs, eps_clip, board_size=args.board_size, device=device)
 
     win_history = deque(maxlen=100)
     use_random_opening = not args.no_random_opening

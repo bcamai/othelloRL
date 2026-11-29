@@ -78,3 +78,16 @@ Każdy wpis ma unikalne ID (`DEC-NNN`), datę (`YYYY-MM-DD`), kontekst, uzasadni
 * **Pliki:** `opponents.py`
 * **Decyzja:** W `HeuristicPlayer` i `Greedy` losowanie spośród ruchów o równym najwyższym wyniku (`random.choice(best_moves)`), a w `AlphaBeta` tasowanie kolejności `valid_moves`.
 * **Dlaczego:** Wcześniej przy remisie (np. symetryczne otwarcia) boty wybierały pierwszy element z `list(set)`, czyli zależny od hasha w Pythonie i zawsze ten sam. Losowe rozbijanie remisów zwiększa różnorodność gier podczas treningu i testów.
+
+---
+
+## DEC-007 — Rozdzielenie `agent.py` na `networks.py` i `agents.py` (oraz `ReplayBuffer` → `DQNBuffer`)
+* **Data:** 2026-11-29
+* **Branch:** `experimental`
+* **Pliki:** `networks.py`, `agents.py`, `train.py`, `train_ppo.py`, `train_ppo_self_play.py`, `test_small_big.py`, `tests/test_training_loops.py`
+* **Decyzja:**
+  1. Zmiana nazwy `agent.py` na `networks.py` (w konwencji `snake_case`, bez kolizji z katalogiem `models/` na wagi `.pth`) — przechowuje wyłącznie architektury sieci neuronowych (`MLP`, `DQN_GNN`, `ActorCriticGNN`, przyszłe `ActorCriticCNN`).
+  2. Utworzenie `agents.py` ze wspólnymi klasami algorytmów RL: `PPOBuffer`, `PPOAgent`, `DQNBuffer` (wcześniej `ReplayBuffer`) oraz `DQNAgent`.
+  3. Uogólnienie `PPOAgent` (rozdzielenie `lr_critic` od `lr_actor` przez sprawdzenie `critic_head`, bez sztywnych nazw warstw `gcn1..gcn3`) i jawne przekazywanie `device` oraz `model_cls`.
+* **Dlaczego:** Eliminuje duplikację `PPOBuffer`/`PPOAgent` między `train_ppo.py` a `train_ppo_self_play.py`, porządkuje `DQN` w jedną klasę oraz przygotowuje czysty grunt pod podpinanie kolejnych architektur (np. `ActorCriticCNN`) i `AlphaZero` bez kopiowania kodu.
+

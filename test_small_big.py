@@ -1,7 +1,7 @@
 import os
 import argparse
 import torch
-from agent import ActorCriticGNN
+from networks import ActorCriticGNN
 from game.environment import PythonListEnvironment
 from opponents import create_opponent
 
